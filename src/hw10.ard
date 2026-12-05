@@ -3,7 +3,11 @@
 \import Data.Or
 \import Function
 \import Logic
-\import lect07 (Decide)
+\import Paths
+\import Meta
+\import Function.Meta
+\import Paths.Meta
+\import lect07 (Decide, no, yes)
 \import lect10
 
 
@@ -11,23 +15,36 @@
 --    Докажите, что если f и g инъективны, то g o f также инъективна
 --    Докажите, что если g o f инъективна, то f также инъективна
 
-\func o-inj {A B C : \Type} (f : A -> B) (g : B -> C) (p : isInj f) (q : isInj g) : isInj (g o f) => {?}
+\func o-inj {A B C : \Type} (f : A -> B) (g : B -> C) (p : isInj f) (q : isInj g) : isInj (g o f)
+  => \lam r => p (q r)
 
-\func o-inj' {A B C : \Type} (f : A -> B) (g : B -> C) (p : isInj (g o f)) : isInj f => {?}
+\func o-inj' {A B C : \Type} (f : A -> B) (g : B -> C) (p : isInj (g o f)) : isInj f
+  => \lam r => p $ pmap g r
 
 
 -- 2. Определите предикат "делится на 3 или на 5" так, чтобы он возвращал утверждения
 --    Докажите, что MultipleOf3Or5 вкладывается в Nat
 
-\func isMultipleOf3Or5 (n : Nat) : \Type => {?}
+\func isMultipleOf3Or5 (n : Nat) : \Type => Or (mod3 n = 0) (\Sigma (Not (mod3 n = 0)) (mod5 n = 0))
 
-\func isMultipleOf3Or5-isProp (n : Nat) : isProp (isMultipleOf3Or5 n) => {?}
+\func isMultipleOf3Or5-isProp (n : Nat) : isProp (isMultipleOf3Or5 n)
+  => \lam x y => \case \elim x, \elim y \with {
+    | inl l1, inl l2 => pmap inl $ ext
+    | inl l1, inr r2 => \case r2.1 l1 \with {
+    }
+    | inr r1, inl l2 => \case r1.1 l2 \with {
+    }
+    | inr r1, inr r2 => pmap inr $ ext
+  }
 
 \func MultipleOf3Or5 => \Sigma (n : Nat) (isMultipleOf3Or5 n)
 
 \func Mul-inc (m : MultipleOf3Or5) => m.1
 
-\func Mul-inc-isInj : isInj Mul-inc => {?}
+\func Mul-inc-isInj-helper {x y : MultipleOf3Or5} (p : Mul-inc x = Mul-inc y) : x = y \elim x, y, p
+  | (n, hn), (m, hm), idp => ext (idp, isMultipleOf3Or5-isProp n hn hm)
+
+\func Mul-inc-isInj : isInj Mul-inc => Mul-inc-isInj-helper
 
 
 -- 3. Мы будем говорить, что тип A тривиален, если существует такой элемент в A, что любой другой элемент в A равен ему
@@ -37,12 +54,33 @@
 
 \func \infix 1 <-> (A B : \Type) => \Sigma (A -> B) (B -> A)
 
-\func isTriv-lem (A : \Type) : isTriv A <-> (\Sigma (isProp A) A) => {?}
+\func isTriv-lem (A : \Type) : isTriv A <-> (\Sigma (isProp A) A)
+  => (forward, backward)
+  \where {
+    \func forward (triv : isTriv A) : \Sigma (isProp A) A
+      => (\lam x y => inv (triv.2 x) *> triv.2 y, triv.1)
+    \func backward (s : \Sigma (isProp A) A) : isTriv A
+      => (s.2, s.1 s.2 __)
+  }
 
 
 -- 4. Докажите, что Or не является утверждением в общем случае
 
-\func Or-isProp (p : \Pi {A B : \Type} (pA : isProp A) (pB : isProp B) -> isProp (Or A B)) : Empty => {?}
+\func isMultipleOf3 (n : Nat) : \Type => mod3 n = 0
+\func isMultipleOf5 (n : Nat) : \Type => mod5 n = 0
+
+\func isMultipleOf3-isProp (n : Nat) : isProp (isMultipleOf3 n)
+  => \lam x y => \case \elim x, \elim y \with {
+    | x, y => ext
+  }
+
+\func isMultipleOf5-isProp (n : Nat) : isProp (isMultipleOf5 n)
+  => \lam x y => \case \elim x, \elim y \with {
+    | x, y => ext
+  }
+
+\func Or-isProp (p : \Pi {A B : \Type} (pA : isProp A) (pB : isProp B) -> isProp (Or A B)) : Empty
+  => \case p (isMultipleOf3-isProp 15) (isMultipleOf5-isProp 15) (inl idp) (inr idp) \with {}
 
 
 -- 5. Докажите, что LessOrEq является предикатом
@@ -51,8 +89,12 @@
   | 0, m => z<=n
   | suc n, suc m => s<=s (LessOrEq n m)
 
-\func LessOrEq-isProp {n m : Nat} : isProp (LessOrEq n m) => {?}
-
+\func LessOrEq-isProp {n m : Nat} : isProp (LessOrEq n m) => helper n m
+  \where {
+    \func helper (n m : Nat) (x y : LessOrEq n m) : x = y \elim n, m, x, y
+      | 0, m, z<=n, z<=n => idp
+      | suc n, suc m, s<=s x, s<=s y => pmap s<=s (helper n m x y)
+  }
 
 -- 6. Докажте, что ReflClosure LessOrEq не является предикатом, а ReflClosure (\lam x y => So (x < y)) является
 
@@ -65,25 +107,78 @@
   | refl (x = y)
   | inc (R x y)
 
-\func ReflClosure_<-isProp (n m : Nat) : isProp (ReflClosure (\lam x y => So (x < y)) n m) => {?}
+\func <-irreflexive (n : Nat) (r : So (n < n)) : Empty \elim n
+  | 0 => \case r \with {}
+  | suc n => <-irreflexive n r
 
-\func ReflClosure_<=-isNotProp (p : \Pi (n m : Nat) -> isProp (ReflClosure LessOrEq n m)) : Empty => {?}
+\func ReflClosure_<-isProp (n m : Nat) : isProp (ReflClosure (\lam x y => So (x < y)) n m) => helper n m
+  \where {
+    \func helper (n m : Nat) (x y : ReflClosure (\lam x y => So (x < y)) n m) : x = y \elim x, y
+      | refl p, refl q => pmap refl $ ext
+      | refl p, inc r =>
+        \have rLess => rewrite (inv p) r
+        \in \case <-irreflexive n rLess \with {}
+      | inc r, refl p =>
+        \have rLess => rewrite (inv p) r
+        \in \case <-irreflexive n rLess \with {}
+      | inc r, inc s => pmap inc $ ext
+  }
+
+\func ReflClosure_<=-isNotProp (p : \Pi (n m : Nat) -> isProp (ReflClosure LessOrEq n m)) : Empty
+  => \case p 0 0 (refl idp) (inc z<=n) \with {}
 
 
 -- 7. Докажите, что если тип A вкладывается в тип B и B является утверждением, то и A является утверждением
 
-\func sub-isProp {A B : \Type} (f : A -> B) (p : isInj f) (q : isProp B) : isProp A => {?}
+\func sub-isProp {A B : \Type} (f : A -> B) (p : isInj f) (q : isProp B) : isProp A
+  => \lam x y => p $ q (f x) (f y)
 
 
 -- 8. Докажите, что тип с разрешимым равенством является множеством
 
-\func Dec-isSet {A : \Type} (dec : \Pi (x y : A) -> Decide (x = y)) : isSet A => {?}
+\func Dec-isSet {A : \Type} (dec : \Pi (x y : A) -> Decide (x = y)) : isSet A
+  => setLem B pB f g
+  \where {
+    \func B (x y : A) => Not (Not (x = y))
+
+    \func pB (x y : A) => Impl-isProp {Not (x = y)} Empty-isProp
+
+    \func f (x : A) (e : x = x -> Empty) : Empty => e idp
+
+    \func g {x y : A} (nn : Not (Not (x = y))) : x = y => \case dec x y \with {
+      | yes a => a
+      | no n => \case nn n \with {}
+    }
+  }
 
 
 -- 9. Если A и B являются множествами, то A `Or` B тоже является множеством
 
-\func or-isSet {A B : \Type} (p : isSet A) (q : isSet B) : isSet (A `Or` B) => {?}
+\func or-isSet {A B : \Type} (p : isSet A) (q : isSet B) : isSet (A `Or` B)
+  => setLem slB slpB f g
+  \where {
+    \func slB (x y : A `Or` B) : \Type \elim x, y
+      | inl a1, inl a2 => a1 = a2
+      | inl a, inr b => Empty
+      | inr b, inl a => Empty
+      | inr b1, inr b2 => b1 = b2
 
+    \func slpB (x y : A `Or` B) (pb qb : slB x y) : pb = qb \elim x, y
+      | inl a1, inl a2 => p a1 a2 pb qb
+      | inl a, inr b => \case pb \with {}
+      | inr b, inl a => \case pb \with {}
+      | inr b1, inr b2 => q b1 b2 pb qb
+
+    \func f (x : A `Or` B) : slB x x \elim x
+      | inl a => idp
+      | inr b => idp
+
+    \func g {x y : A `Or` B} (kk : slB x y) : x = y \elim x, y
+      | inl a1, inl a2 => pmap inl $ kk
+      | inl a, inr b => \case kk \with {}
+      | inr b, inl a => \case kk \with {}
+      | inr b1, inr b2 => pmap inr $ kk
+  }
 
 -- 10. Если B x является множеством, то \Pi (x : A) -> B x тоже является множеством
 
@@ -92,7 +187,31 @@
 
 -- 11. Докажите, что если A является множеством, то List A также им является
 
-\func List-isSet {A : \Type} (pA : isSet A) : isSet (List A) => {?}
+\func List-isSet {A : \Type} (pA : isSet A) : isSet (List A)
+  => setLem slB slpB f g
+  \where {
+    \func slB (x y : List A) : \Type \elim x, y
+      | nil, nil => \Sigma
+      | nil, _ :: _ => Empty
+      | _ :: _, nil => Empty
+      | x :: xs, y :: ys => \Sigma (x = y) (slB xs ys)
+
+    \func slpB (x y : List A) (pb qb : slB x y) : pb = qb \elim x, y
+      | nil, nil => Unit-isProp pb qb
+      | nil, _ :: _ => \case pb \with {}
+      | _ :: _, nil => \case pb \with {}
+      | x :: xs, y :: ys => Sigma-isProp (pA x y) (slpB xs ys) pb qb
+
+    \func f (x : List A) : slB x x \elim x
+      | nil => ()
+      | x :: xs => (idp, f xs)
+
+    \func g {x y : List A} (kk : slB x y) : x = y \elim x, y
+      | nil, nil => idp
+      | nil, _ :: _ => \case kk \with {}
+      | _ :: _, nil => \case kk \with {}
+      | x :: xs, y :: ys => pmap2 (::) kk.1 (g kk.2)
+  }
 
 
 -- Optional:
