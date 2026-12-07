@@ -1,0 +1,481 @@
+\import Arith.Nat (<_suc_<=, NatSemiring, id<=suc)
+\import Data.Bool
+\import Data.Or
+\import Equiv
+\import Function
+\import Function.Meta
+\import Logic
+\import Logic.Meta
+\import Meta
+\import Order.LinearOrder
+\import Order.PartialOrder
+\import Paths
+\import Paths.Meta
+\import lect07 (Decide, no, yes)
+\import lect10 (retract-isProp, setLem)
+
+
+-- 1. Вселенная \Prop и ее эквивалентность с подвселенной \Type
+
+-- У нас есть специальная вселенная \Prop, состоящая из типов, удовлетворяющих предикату isProp, то есть из утверждений
+\func isProp (A : \Type) => \Pi (x y : A) -> x = y
+
+-- Мы можем построить функции между \Prop и \Sigma (A : \Type) (isProp A)
+\func Prop1 => \Prop
+\func Prop2 => \Sigma (A : \Type) (isProp A)
+
+-- В одну сторону легко построить функцию, так как любой элемент \Prop является типом
+-- и в стандартной библиотеке есть функция, утверждающая, что любой такой тип является утверждением:
+\func Prop1-to-Prop2 (P : Prop1) : Prop2 => (P, prop-isProp)
+
+-- Чтобы определить функцию в обратную сторону, нам понадобится новая конструкция:
+\data Prop2-to-Prop1' (A : \Type) (p : isProp A)
+  | inc A
+\where {
+
+  -- Когда мы пишем \use \level, после этого нужно определить функцию,
+  -- доказывающую утверждение вида \Pi (a_1 : A_1) ... (a_n : A_n) -> D a_1 ... a_n `hasLevel` n для некоторого n,
+  -- где D -- это тип данных или класс, для которого это утверждение доказывется
+  -- (\use \level должен находиться в \where-блоке D), а A_1 ... A_n -- типы его параметров
+
+  -- Если D -- это класс, то A_1 .. A_n -- это типы любого набора полей D
+  -- После этого гомотопический уровень D становится равным n
+
+  -- Здесь мы доказываем, что Prop2-to-Prop1' удовлетворяет предикату isProp
+  -- Таким образом, верно, что Prop2-to-Prop1' A p : \Prop для всех A и p
+  -- Без этой функции тип Prop2-to-Prop1' A p будет иметь тот же уровень, что и A
+  \use \level dataIsProp {A : \Type} {p : isProp A} (d1 d2 : Prop2-to-Prop1' A p) : d1 = d2 \elim d1, d2
+    | inc x, inc y => pmap inc (p x y)
+}
+
+-- Функции Prop1-to-Prop2 и Prop2-to-Prop1 взаимно обратны, но мы пока не можем доказать этого
+\func Prop2-to-Prop1 (P : Prop2) : Prop1 => Prop2-to-Prop1' P.1 P.2
+
+\func prop121 {P : \Prop} : Prop2-to-Prop1 (Prop1-to-Prop2 P) = P
+  => unfold Prop1-to-Prop2 $ unfold Prop2-to-Prop1 {?}
+
+\func prop212 {P : Prop2} : Prop1-to-Prop2 (Prop2-to-Prop1 P) = P
+  => unfold Prop1-to-Prop2 $ unfold Prop2-to-Prop1 $ ext ({?}, {?})
+
+
+-- 2. Вселенная \Set и ее эквивалентность с подвселенной \Type
+
+-- Вселенная \Set n эквивалентна \Sigma (A : \Type n) (isSet A)
+\func isSet (A : \Type) => \Pi (x y : A) -> isProp (x = y)
+
+-- Аналогичные функции можно определить для \Set, но мы определим только функцию в одну сторону
+\func Set1 => \Set
+\func Set2 => \Sigma (A : \Type) (isSet A)
+
+-- Для равенств есть следующее правило:
+-- Если A : \(n+1)-Type и a, a' : A, то a = a' : \n-Type
+-- Таким образом, мы можем доказать, что любой элемент \Set удовлетворяет предикату isSet при помощи prop-isProp
+
+-- Многие индуктивные определения попадают во вселенную \Set
+-- Значит мы можем доказать, что они удовлетворяют isSet, при помощи prop-isProp
+-- Именно таким образом мы доказывали, что Nat удовлетворяет ему, в предыдущей лекции:
+\func Set1-to-Set2 (P : Set1) : Set2
+  => (P, \lam _ _ => prop-isProp)
+
+\data Set2-to-Set1' (A : \Type) (p : isSet A)
+  | inc0 A
+\where {
+
+  \use \level dataIsSet {A : \Type} {p : isSet A} : isSet (Set2-to-Set1' A p)
+    => setLem {Set2-to-Set1' A p} (\case \elim __, \elim __ \with { inc0 x, inc0 y => x = y })
+        (\case \elim __, \elim __ \with { inc0 x, inc0 y => p x y })
+        (\case \elim __ \with { inc0 x => idp })
+        (\lam {x} {y} p => \case \elim x, \elim y, \elim p \with { inc0 x, inc0 y, p => pmap inc0 p })
+}
+
+\func Set2-to-Set1 (P : Set2) : Set1
+  => Set2-to-Set1' P.1 P.2
+
+
+-- 3. Гомотопический уровень
+
+-- Типы параметризованы двумя уровнями
+-- Про первый мы уже говорили раньше, мы будем называть его предикативным уровнем
+-- Второй называется гомотопическим уровнем
+
+-- Его можно указывать вторым аргументом к \Type или перед Type
+\func bak => \Type 30 66
+\func bak' => \66-Type 30
+
+-- Гомотопический уровень начинается не с 0, а с -1, но вселенная с этим уровнем обозначается просто \Prop
+-- У этой вселенной нет предикативного уровня
+\func foo => \Prop
+
+-- У всех остальных вселенных есть оба уровня
+-- Для вселенных, имеющих гомотопический уровень 0, есть специальный синтаксис
+-- Вместо \Type n 0 можно писать \Set n
+\func bar => \Type 30 0
+\func bar' => \Set 30
+
+-- Существует бесконечный гомотопический уровень, он не накладывает ограничения на сложность структуры путей
+\func bar'''' => \hType 400
+\func bar''''' => \Type 400 \oo
+
+-- Уровень \oo подразумевается всегда по-умолчанию
+\func bar'''''' : bar''''' = (\Type 400) => idp
+
+
+
+-- 4. \truncated \data, пропозициональное обрезание
+
+-- Еще одна новая конструкция: \truncated \data
+-- Она позволяет поместить \data в любой гомотопический уровень
+-- У типа данных, объявленного таким образом, есть одно ограничение
+-- Когда определяется рекурсивная фунция над ним, ее кодомен должен лежать в указанной вселенной
+\truncated \data Trunc (A : \Type) : \Prop
+  | trunc A
+
+-- Trunc : \Type -> \Prop
+-- 1. isProp (Trunc A)
+-- 2. trunc : A -> Trunc A
+-- 3. isProp B, f : A -> B => \exists g : Trunc A -> B, g (trunc a) = f a
+
+\func Trunc-elim {A : \Type} {B : \Prop} (f : A -> B) (a : Trunc A) : B \elim a
+  | trunc a => f a
+
+\lemma Trunc-elim-prop {A : \Type} {B : \Prop} (f : A -> B) (a : A) : Trunc-elim f (trunc a) = f a => idp
+
+-- При необходимости можно указать доказательство hasLevel с помощью \level
+\lemma Trunc-elim' {A B : \Type} (p : isProp B) (f : A -> B) (a : Trunc A) : B \level p \elim a
+  | trunc a => f a
+
+\lemma Trunc-elim'' {A B : \Type} (p : Nat -> isProp B) (f : A -> B) (a : Trunc A) : B \level p 0 \elim a
+  | trunc a => f a
+
+-- Например, мы не можем определить функцию ex1, так как Nat не лежит во вселенной \Prop
+-- \func ex1 (t : Trunc Nat) : Nat
+--   | trunc n => n
+
+-- Но мы можем определить ex2, так как 0 = 0 лежит во вселенной \Prop
+\func ex2 (_ : Trunc Nat) : 0 = 0
+  | trunc a => idp
+
+-- Trunc A называется (пропозициональным) обрезанием A
+-- Trunc A - это утверждение, верное тогда и только тогда, когда тип A населен
+-- Если A населен, то, очевидно, и Trunc A населен
+
+-- Докажем, что Trunc Empty пуст
+-- Это легко сделать, так как Empty является утверждением
+\func Trunc-Empty (_ : Trunc Empty) : Empty
+  | trunc a => a
+
+-- Тип данных будет находится во вселенной \Prop, если у него (одновременно) максимум один конструктор
+-- и типы всех параметры этого конструктора лежат в \Prop
+-- Например, T лежит в \Prop
+\data T (b : Bool) : \Prop \with
+  | true => tt
+
+-- Trunc можно задать и без дополнительных конструкций с помощью кодирования Чёрча:
+\func Nat-church => \Pi {X : \Type} -> (X -> X) -> X -> X
+\func zero' : Nat-church => \lam _ z => z
+\func suc' (n : Nat-church) : Nat-church => \lam s z => s (n s z)
+
+-- Любая стрелка в \Prop-тип сама лежит в \Prop
+\func Trunc' (A : \Type) : \Prop => \Pi {X : \Prop} -> (A -> X) -> X
+\func trunc' {A : \Type} (a : A) : Trunc' A => \lam f => f a
+\func Trunc'-elim {A : \Type} {B : \Prop} (f : A -> B) (t : Trunc' A) : B => t f
+
+
+-- 5. Или, существует
+
+-- Теперь мы можем определить операции "или" и "существует" над утверждениями
+-- Мы можем определить "или" как обрезание Either, либо через \truncated \data
+-- \data Either (A B : \Type) | inl A | inr B
+-- \func \fixr 2 Or (A B : \Prop) : \Prop => Trunc (Either A B)
+
+--  |Either Nat Nat| = |Nat|
+--  |Or Nat Nat| = 1
+
+\truncated \data \fixr 2 Or (A B : \Type) : \Prop
+  | inl A
+  | inr B
+
+-- Эти функции взаимообратны, ведь Or Nat Nat эквивалентен \Sigma:
+\func sigmaOr (_ : \Sigma) : Or Nat Nat => inl 0
+\func orSigma (_ : Or Nat Nat) : \Sigma => ()
+
+\func sigmaOrSigma (x : \Sigma) : orSigma (sigmaOr x) = x => idp
+\func orSigmaOr (x : Or Nat Nat) : sigmaOr (orSigma x) = x => prop-isProp _ _
+
+-- "Или" должен удовлетворять трём свойствам:
+-- 1. A -> A `Or` B
+-- 2. B -> A `Or` B
+-- 3. Для любого утверждения C если A -> C и B -> C, то A `Or` B -> C
+-- Первые два свойства -- это просто конструкторы Or, а последнее -- это просто его рекурсор:
+\func Or-rec {A B C : \Prop} (f : A -> C) (g : B -> C) (p : A `Or` B) : C \elim p
+  | inl a => f a
+  | inr b => g b
+
+\func Or_Or {A B : \Prop} (p : A `Or` B) : Data.Or.Or A B
+  => {?} -- невозможно
+
+-- Не бывает одновременно A и Not A
+\lemma A_Not_A_Empty {A : \Prop} (p : A) (q : Not A) : Empty => q p
+
+\lemma Lem-extract {A : \Prop} (p : A `Or` Not A)
+  : Data.Or.Or A (Not A) \level Data.Or.Or.levelProp A_Not_A_Empty
+\elim p
+  | inl a => Data.Or.Or.inl a
+  | inr b => Data.Or.Or.inr b
+
+\lemma Lem-extract' {A B : \Prop} (q : A -> B -> Empty) (p : A `Or` B)
+  : Data.Or.Or A B \level Data.Or.Or.levelProp q
+\elim p
+  | inl a => Data.Or.Or.inl a
+  | inr b => Data.Or.Or.inr b
+
+-- "Существует" тоже легко определяется через Trunc:
+\func exists (A : \Type) (B : A -> \Prop) => Trunc (\Sigma (a : A) (B a))
+
+-- В стандартной библиотеке есть специальная нотация, похожая на \Sigma:
+\func exists' (A : \Type) (B : A -> \Prop) => ∃ (a : A) (B a)
+
+
+-- Отступление про разрешимые предикаты
+
+-- { n : Nat | P n } -- населено == Exists (n : Nat) (P n)
+
+-- Если P : Nat -> \Prop разрешим, то мы можем перейти от существования элемента к конкретному элементу:
+-- Trunc (\Sigma (n : Nat) (P n)) -> \Sigma (n : Nat) (P n)
+
+-- 1) Для этого можно просто найти минимальный подходящий элемент...
+\func nat-dec-find-min {P : Nat -> \Prop} (dec : \Pi (n : Nat) -> Decide (P n)) (k : Nat)
+  : (\Sigma (n : Nat) (n <= k) (P n) (\Pi (m : Nat) -> P m -> n <= m)) `Or` Not (\Sigma (n : Nat) (n <= k) (P n))
+\elim k
+  | 0 => \case dec 0 \with {
+    | yes e => inl (0, (\case __), e, \lam _ _ => \case __)
+    | no n => inr \case \elim __ \with {
+      | (0, _, p) => n p
+      | (suc n', q, _) => q NatOrder.zero<suc
+    }
+  }
+  | suc k => \case nat-dec-find-min dec k \with {
+    | inl (n, p, q1, q2) => inl (n, p <=∘ id<=suc, q1, q2)
+    | inr p => \case dec (suc k) \with {
+      | yes e => inl (suc k, <=-refl, e, \lam m p' => \case trichotomy (suc k) m \with {
+        | less q' => <_<= q'
+        | equals q' => \case \elim m, \elim q' \with { m, idp => <=-refl }
+        | greater q' => \case p (m, <_suc_<= q', p')
+      })
+      | no n => inr \case \elim __ \with {
+        | (k', p', q') => \case trichotomy k' (suc k) \with {
+          | less p'' => p (k', <_suc_<= p'', q')
+          | equals p'' => n $ rewriteI p'' q'
+          | greater p'' => p' p''
+        }
+      }
+    }
+  }
+\where {
+  \open LinearOrder (<_<=)
+  \open LinearOrder.Dec
+  \open Arith.Nat
+  \open Data.Or
+}
+
+-- 2) Для любого P : Nat -> \Prop верно, что минимальный элемент единственный:
+\func nat-min-subset (P : Nat -> \Prop)
+  : isProp (\Sigma (n : Nat) (P n) (\Pi (m : Nat) -> P m -> n <= m))
+  => nat-min-subset'
+\where {
+
+  \func nat-min-subset' {P : Nat -> \Prop} (p q : \Sigma (n : Nat) (P n) (\Pi (m : Nat) -> P m -> n <= m)) : p = q \elim p, q
+    | (n, p1, p2), (m, q1, q2) => ext $ <=-antisymmetric (p2 m q1) (q2 n p1)
+}
+
+-- 3) Осталось всё собрать вместе:
+\func nat-dec-pair-to-min {P : Nat -> \Prop} (dec : \Pi (n : Nat) -> Decide (P n)) (x : \Sigma (n : Nat) (P n))
+  : \Sigma (n : Nat) (P n) (\Pi (m : Nat) -> P m -> n <= m) \elim x
+  | (n, p) => \case nat-dec-find-min dec n \with {
+    | Data.Or.Or.inl (n, _, p, q) => (n, p, q)
+    | Data.Or.Or.inr b => \case b (n, <=-refl, p)
+  }
+
+-- 4) PROFIT
+\func nat-dec-subset (P : Nat -> \Prop) (dec : \Pi (n : Nat) -> Decide (P n)) (x : ∃ (n : Nat) (P n))
+  : \Sigma (n : Nat) (P n) =>
+  \case TruncP.remove (nat-min-subset P) $ TruncP.map x $ nat-dec-pair-to-min dec \with {
+    | (n, p, _) => (n, p)
+  }
+
+
+-- 5. Предикат "тип не пуст"
+
+-- В логике первого порядка утверждение о том, что множество A населено,
+-- определяется как "существует a : A такой, что верно истинное утверждение"
+-- Мы можем повторить это определение:
+\func isInhabited' (A : \Type) : \Prop => ∃ (x : A) (\Sigma)
+
+-- Но у нас есть более простой вариант (который эквивалентен предыдущему определению):
+\func isInhabited (A : \Type) : \Prop => Trunc A
+
+
+-- 6. Образ функции
+
+-- Неверное определение, соответствует всему типу A:
+\func image' {A B : \Type} (f : A -> B) => \Sigma (b : B) (\Sigma (a : A) (f a = b))
+-- image' {A} {B} f == A
+-- image' {Nat} {\Sigma} (\lam _ => ()) == Nat
+
+\func image {A B : \Type} (f : A -> B) => \Sigma (b : B) (∃ (a : A) (f a = b))
+-- image {Nat} {\Sigma} (\lam _ => ()) == \Sigma
+
+
+-- 7. Равенство типов, iso
+
+-- Мы раньше задавались вопросом, когда равны два элемента некоторого типа
+-- Например, мы видели, что две пары равны тогда и только тогда, когда они равны покомпонентно
+-- Две функции равны тогда и только тогда, когда они равны поточечно
+-- Мы можем предложить такую характеризацию для всех типов, кроме \Type
+
+-- Посмотрим на примеры равенств между типами
+-- Можем ли мы доказать, что следующие равенства верны или ложны?
+-- ? : Maybe Unit = Bool
+-- ? : (\Sigma Nat Nat) = Nat
+-- ? : Bool = Nat
+-- Для первых двух мы ничего не можем доказать, а про последнее мы можем доказать, что оно ложно
+-- Причина заключается в том, что A = B влечет, что между A и B есть биекция, а между Bool и Nat не может быть биекции
+
+-- Таким образом, естественно сказать, что два типа равны, если между ними есть биекция
+-- Мы будем использовавть слово "биекция" только для множеств,
+-- а для произвольных типов мы будем говорить "эквивалентность",
+-- но определение этого понятия такое же
+
+\func isEquiv {A B : \Type} (f : A -> B) : \Prop =>
+  ∃ (g : B -> A) (\Pi (a : A) -> g (f a) = a) (\Pi (b : B) -> f (g b) = b)
+
+\func isEquiv' {A B : \Type} (f : A -> B)
+  => \Sigma (g : B -> A) (\Pi (a : A) -> g (f a) = a)
+            (h : B -> A) (\Pi (b : B) -> f (h b) = b)
+-- isEquiv' -- тоже утверждение:
+-- 1. g b = g (f (h b)) = h b
+-- 2. остальное тоже можно доказать
+
+-- Тип всех эквивалентностей между двумя типами:
+\func Equiv' (A B : \Type) => \Sigma (f : A -> B) (isEquiv' f)
+\func QEquiv' (A B : \Type) => \Sigma (f : A -> B) (g : B -> A) (\Pi (a : A) -> g (f a) = a) (\Pi (b : B) -> f (g b) = b)
+
+-- Мы можем показать, что если A = B, то между ними есть эквивалентность:
+\func equality=>equivalence {A B : \Type} (p : A = B) : QEquiv {A} {B} \cowith
+  | f => transport id p
+  | ret => transport id (inv p)
+  | ret_f => transport_inv_id id p
+  | f_sec => transport_id_inv id p
+
+-- Функция iso, определенная в Prelude, говорит, что верно и обратное
+\func equivalence=>equality {A B : \Type} (e : Equiv {A} {B}) : A = B
+  => path (iso e.f e.ret e.ret_f e.f_ret)
+
+-- \func iso' {A B : \Type} (f : A -> B) (g : B -> A) (p : \Pi (x : A) -> g (f x) = x) (q : \Pi (y : B) -> f (g y) = y) : A = B
+
+-- Если у нас есть эквивалентность f : A -> B, то мы можем написать следующую функцию:
+-- \lam a => coe (iso f g p q) a right : A -> B
+-- Равна ли эта функция исходной f?
+
+-- Ответ "да", так как для coe есть следующее правило:
+-- f : A -> B
+-- coe (\lam i => B (iso f g p q @ i)) a right == f a
+
+\func transport {A : \Type} (B : A -> \Type) {a a' : A} (p : a = a') (b : B a) : B a'
+  => coe (\lam i => B (p @ i)) b right
+
+\func test' (A B : \Type) (e : Equiv {A} {B})
+  : equality=>equivalence (equivalence=>equality e) = e
+  => Equiv.equals {_} {_} {_} {e} idp
+
+-- Мы хотим не только, чтобы Equiv A B -> A = B, но и чтобы тип A = B был эквивалентен типу функций,
+-- являющимися эквивалентностями
+
+-- Правило, описанное выше позволяет доказать эту эквивалентность в одну сторону
+-- Ее можно доказать и в обратную (почти), но это доказательство я приводить не буду
+-- Эта аксиома (унивалентности) потребуется в ДЗ, ее можно взять в Equiv.Univalence (univalence)
+
+
+-- 8. Пример применения унивалентности
+
+-- Пусть у нас есть некоторый предикат P : (A -> B) -> \Type
+-- Пусть у нас есть две функции f и g, которые равны поточечно
+-- Правда ли, что если верно P f, то верно и P g?
+-- ? : P f -> P g
+
+-- Так как у нас есть функциональная экстенсиональность, то поточечное равенство функций влечет, что они равны,
+-- а следовательно для них верны одни и те же свойства
+-- Если бы у нас её не было, мы не могли бы доказать этот факт
+
+-- Для типов можно задать аналогичный вопрос
+-- Унивалентность позволяет нам, доказав какое-то утверждение для одного типа,
+-- получить его доказательство для любого эквивалентного ему
+
+-- Например, мы знаем, что равенство на Nat разрешимо
+-- Отсюда следует, что равенство на любом счетном множестве тоже разрешимо
+-- Мы можем доказать это и без унивалентности, но доказательство будет сложнее
+-- и для каждого предиката нужно выписывать своё доказательство
+
+-- Разрешимость равенства:
+\func DecEq (A : \Type) => \Pi (x y : A) -> Decide (x = y)
+
+-- Можем определить "счётность типа" буквально как тип эквивалентностей с Nat:
+\func isCountable (X : \Type) => Equiv {Nat} {X}
+
+-- Знаем, что для Nat равенство разрешимо
+\func NatDecEq : DecEq Nat => \case lect07.NatEq.decideEq __ __ \with {
+  | yes a => yes a
+  | no b => no b
+}
+
+-- Значит и для любого счётного типа оно разрешимо:
+\func countableDecEq (X : \Type) (p : isCountable X) : DecEq X
+  => transport DecEq (equivalence=>equality p) NatDecEq
+
+-- Аналогично с любым предикатом на счётных типах:
+\func countablePred (P : \hType -> \Type) (X : \Type) (c : isCountable X) (p : P Nat) : P X
+  => rewriteI (equivalence=>equality c) p
+
+\func Nat-isSet : isSet Nat => \lam _ _ => prop-isProp
+
+-- Например, любой счётный тип является множеством:
+\func countable-isSet' (X : \Type) (c : isCountable X) : isSet X => countablePred isSet X c Nat-isSet
+
+-- Если быть чуть более аккуратными с \Type и \Prop, можно доказать всё то же самое и с isCountable X : \Prop
+-- Это верно потому, что разрешимость равенства влечёт, что тип является множеством
+
+
+-- 9. Пропозициональная экстенсиональность
+
+-- Частный случай унивалентности -- это экстенсиональность для утверждений
+-- Чтобы доказать, что два утверждения равны, достаточно доказать, что одно влечет второе, и второе влечет первое
+
+\func propExt {A B : \Prop} (f : A -> B) (g : B -> A) : A = B
+  => path $ iso f g (\lam _ => prop-isProp _ _) (\lam _ => prop-isProp _ _)
+
+-- через ext
+\lemma propExt' {A B : \Prop} (f : A -> B) (g : B -> A) : A = B
+  => ext (f, g)
+
+
+-- 10. \Set не является множеством
+
+-- Тип \Prop является множеством, это останется в качестве упражнения,
+-- но \Set уже множеством не является
+
+-- Равенства между двумя множествами -- это просто биекции между ними
+-- Следовательно тип таких равенств не является утверждением,
+-- так как существуют множества с двумя различными биекциями между ними
+-- Другими словами, \Set не является множеством
+
+\func not-not (b : Bool) : not (not b) = b
+  | true => idp
+  | false => idp
+
+\func Set-isNotSet (p : isSet \Set) : Empty
+  => \let | q1 : Bool = Bool => idp
+          | q2 : Bool = Bool => equivalence=>equality \new Equiv not not not-not not not-not
+          | q3 : q1 = q2 => p Bool Bool q1 q2
+          | q4 : transport id q1 true = transport id q2 true => rewrite q3 idp
+          | q5 : true = false => q4
+     \in \case q5
