@@ -356,6 +356,46 @@
 -- 1. g b = g (f (h b)) = h b
 -- 2. остальное тоже можно доказать
 
+\func isEquiv'-isProp {A B : \Type} (f : A -> B) : isProp (isEquiv' f)
+  => retract-isProp (isEquiv-isProp f) isEquiv'-isEquiv isEquiv-isEquiv'
+      (\lam p => ext (idp, idp, isEquiv'-g=h p, isEquiv'-isProp-lemma p.1 p.3 p.2 p.4 $ isEquiv'-g=h p))
+  \where {
+    \func isEquiv'-g=h {A B : \Type} {f : A -> B} (p : isEquiv' f)
+      : p.1 = p.3
+      => ext \lam b => pmap p.1 (inv $ p.4 b) *> p.2 (p.3 b)
+
+    \func isEquiv'-isEquiv-hlp {A B : \Type} {f : A -> B} (p : isEquiv' f) (q : p.1 = p.3)
+      : \Sigma (g : B -> A) (\Pi (a : A) -> g (f a) = a) (\Pi (b : B) -> f (g b) = b)
+      => (p.1, p.2, rewrite q p.4)
+
+    \func isEquiv'-isEquiv {A B : \Type} {f : A -> B} (p : isEquiv' f)
+      : \Sigma (g : B -> A) (\Pi (a : A) -> g (f a) = a) (\Pi (b : B) -> f (g b) = b)
+      => isEquiv'-isEquiv-hlp p $ isEquiv'-g=h p
+
+    \func isEquiv-isEquiv' {A B : \Type} {f : A -> B}
+                           (p : \Sigma (g : B -> A) (\Pi (a : A) -> g (f a) = a) (\Pi (b : B) -> f (g b) = b))
+      : isEquiv' f
+      => (p.1, p.2, p.1, p.3)
+
+    \func isEquiv'-isProp-lemma {A : \Type} {B : \Type} {f : A -> B}
+                                (g h : B -> A)
+                                (p1 : \Pi (a : A) -> g (f a) = a)
+                                (p2 : \Pi (b : B) -> f (h b) = b)
+                                (q : g = h)
+      : Paths.transport (\lam x => \Pi (b : B) -> f (x b) = b) q
+        (isEquiv-isEquiv' (isEquiv'-isEquiv-hlp (g, p1, h, p2) q)).4 = p2
+      \elim q
+        | idp => idp
+  }
+
+\func isEquiv-isProp {A B : \Type} (f : A -> B)
+  : isProp (\Sigma (g : B -> A) (\Pi (a : A) -> g (f a) = a) (\Pi (b : B) -> f (g b) = b))
+  => \lam p q => ext
+  (ext \lam b => pmap p.1 (inv $ q.3 b) *> p.2 (q.1 b)
+  , {?}
+  , {?}
+  )
+
 -- Тип всех эквивалентностей между двумя типами:
 \func Equiv' (A B : \Type) => \Sigma (f : A -> B) (isEquiv' f)
 \func QEquiv' (A B : \Type) => \Sigma (f : A -> B) (g : B -> A) (\Pi (a : A) -> g (f a) = a) (\Pi (b : B) -> f (g b) = b)
