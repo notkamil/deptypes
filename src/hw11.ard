@@ -1,17 +1,40 @@
 \import Data.Bool
 \import Function
+\import Function.Meta
 \import Logic (<->)
+\import Logic
+\import Equiv
+\import Meta
+\import Paths.Meta
+\import Paths
+\import Equiv.Univalence
+\import lect10
 \import lect11
 
 
 -- 1. Докажите, что если A : \Prop, то Trunc A эквивалентен A
 
-\func trunc-prop {A : \Prop} : Trunc A <-> A => {?}
+\func trunc-prop {A : \Prop} : Trunc A <-> A => (forward, backward)
+  \where {
+    \func forward (t : Trunc A) : A \elim t
+      | trunc a => a
+
+    \func backward (a : A) : Trunc A => trunc a
+  }
 
 
 -- 2. Докажите следующий закон де Моргана
 
-\func deMorgan (A B C : \Prop) : (\Sigma A (B `Or` C)) <-> ((\Sigma A B) `Or` (\Sigma A C)) => {?}
+\func deMorgan (A B C : \Prop) : (\Sigma A (B `Or` C)) <-> ((\Sigma A B) `Or` (\Sigma A C)) => (forward, backward)
+  \where {
+    \func forward (lhs : \Sigma A (B `Or` C)) : (\Sigma A B) `Or` (\Sigma A C) \elim lhs
+      | (a, inl b) => inl (a, b)
+      | (a, inr c) => inr (a, c)
+
+    \func backward (rhs : (\Sigma A B) `Or` (\Sigma A C)) : \Sigma A (B `Or` C) \elim rhs
+      | inl (a, b) => (a, inl b)
+      | inr (a, c) => (a, inr c)
+  }
 
 
 -- 3. Определите элиминатор для Or через Or-rec, не используя паттерн матчинг на Or
@@ -20,16 +43,69 @@
               (f : \Pi (x : A) -> C (inl x))
               (g : \Pi (y : B) -> C (inr y))
               (p : A `Or` B)
-  : C p => {?}
+  : C p => Or-rec {A} {B} {C p}
+    (\lam a => transport C (prop-isProp (inl a) p) (f a))
+    (\lam b => transport C (prop-isProp (inr b) p) (g b)) p
 
 
 -- 4. Докажите, что тип утверждений является множеством
 
-\func prop-isSet : isSet \Prop => {?}
+\func prop-isSet : isSet \Prop
+  => setLem slB slpB f g
+  \where {
+    \func slB (x y : \Prop) : \Type => x <-> y
+
+    \func slpB (x y : \Prop) (pb qb : slB x y) : pb = qb
+      => Sigma-isProp
+          (Impl-isProp (prop-isProp {y}))
+          (Impl-isProp (prop-isProp {x}))
+          pb qb
+
+    \func f (x : \Prop) : slB x x => (id, id)
+
+    \lemma g {x y : \Prop} (kk : slB x y) : x = y => propExt' kk.1 kk.2
+  }
 
 
 -- 5. Докажите, что функции Prop1-to-Prop2 и Prop2-to-Prop1 взаимно обратны и, как следствие, что Prop1 = Prop2
 
+\lemma prop121' (P : Prop1) : Prop2-to-Prop1 (Prop1-to-Prop2 P) = P
+  => propExt forward backward
+  \where {
+    \func forward (p : Prop2-to-Prop1' P prop-isProp) : P \elim p
+      | inc a => a
+
+    \func backward (p : P) : Prop2-to-Prop1' P prop-isProp
+      => inc p
+  }
+
+\func first-eq (A : \Type) (p : isProp A) : Prop2-to-Prop1' A p = A
+  => equivalence=>equality (\new Equiv forward backward left-inv backward right-inv)
+  \where {
+    \sfunc forward (x : Prop2-to-Prop1' A p) : A \elim x
+      | inc a => a
+
+    \func backward (a : A) : Prop2-to-Prop1' A p
+      => inc a
+
+    \func left-inv (x : Prop2-to-Prop1' A p) : backward (forward x) = x \elim x
+      | inc a => prop-isProp (backward (forward (inc a))) (inc a)
+
+    \func right-inv (a : A) : forward (backward a) = a
+      => p (forward (backward a)) a
+  }
+
+\func prop-to-set (A : \Type) (p : isProp A) : isSet A
+  => setLem {A} (\lam _ _ => A) (\lam _ _ => p) (\lam x => x) (\lam {x} {y} _ => p x y)
+
+\func isProp-isProp (A : \Type) : isProp (isProp A)
+  => \lam p q => ext $ \lam x y => prop-to-set A p x y (p x y) (q x y)
+
+\func prop212' (P : Prop2) : Prop1-to-Prop2 (Prop2-to-Prop1 P) = P
+  => unfold Prop1-to-Prop2 $ unfold Prop2-to-Prop1 $ ext (first-eq P.1 P.2, isProp-isProp _ _ _)
+
+\func Prop1=Prop2 : Prop1 = Prop2
+  => path (iso Prop1-to-Prop2 Prop2-to-Prop1 prop121' prop212')
 
 -- Можно сделать только одно из упражнений 6a, 6b на выбор
 
@@ -39,7 +115,8 @@
 
 \func isCogenerator (C : \Type) => \Pi {A B : \Set} (f g : A -> B) (p : \Pi (h : B -> C) -> h o f = h o g) -> f = g
 
-\func PropIsCogenerator : isCogenerator \Prop => {?}
+\func PropIsCogenerator : isCogenerator \Prop
+  => \lam f _ p => ext $ \lam a => transport id (pmap (__ a) (p (f a `=))) idp
 
 -- 6b. Тип X называется инъективным, если для любой функции f : A -> X и любой инъекции i : A -> B
 --     существует функция l : B -> X такая, что l o i = f
@@ -57,6 +134,54 @@
 
 -- 7a. Докажите, что (Bool = Bool) = Bool
 
-\func BoolAut : (Bool = Bool) = Bool => {?}
+\func BoolAut : (Bool = Bool) = Bool
+  => equivalence=>equality (\new Equiv forward backward left-inv backward right-inv)
+  \where {
+    \func forward (p : Bool = Bool) : Bool
+      => transport id p true
+
+    \func backward (b : Bool) : Bool = Bool \elim b
+      | false => path (iso not not not-not not-not)
+      | true => idp
+
+    \func left-inv (p : Bool = Bool) : backward (forward p) = p
+      => forward-inj (right-inv (forward p))
+
+    \func right-inv (b : Bool) : forward (backward b) = b => cases b idp
+
+    \func forward-inj {p q : Bool = Bool} (e : forward p = forward q) : p = q
+      => Equiv.isInj {univalence {Bool} {Bool}} {p} {q} equiv-eq
+      \where {
+        \func bool-inj (f : Bool -> Bool) (inj : isInj f) : f false = not (f true)
+          => cases (f true arg addPath, f false arg addPath) \with {
+            | false, p, false, q => inj false true (q *> inv p)
+            | false, p, true, q => idp
+            | true, p, false, q => idp
+            | true, p, true, q => inj true false (p *> inv q)
+          }
+
+        \func transport-inj (p : Bool = Bool) : isInj (transport id p)
+          => \lam x y e =>
+              inv (transport_inv_id id p x)
+                *> pmap (transport id (inv p)) e
+                     *> transport_inv_id id p y
+
+        \func transport-false (p : Bool = Bool) : transport id p false = not (forward p)
+          => bool-inj (transport id p) (transport-inj p)
+
+        \func pointwise-eq (b : Bool) : transport id p b = transport id q b \elim b
+          | true => e
+          | false => transport-false p *> pmap not e *> inv (transport-false q)
+
+        \func function-eq : transport id p = transport id q
+          => ext pointwise-eq
+
+        \func equiv-f {A B : \Type} (p : A = B) : Equiv.f {=-to-Equiv p} = transport id p \elim p
+          | idp => idp
+
+        \func equiv-eq : =-to-Equiv p = =-to-Equiv q
+          => Equiv.equals (equiv-f p *> function-eq *> inv (equiv-f q))
+      }
+  }
 
 -- 7b. Докажите, что (n+m)-элементное множество равно размеченному объединению n- и m-элементных множеств
