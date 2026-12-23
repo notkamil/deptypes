@@ -1,17 +1,31 @@
 \import Function (o)
+\import Function.Meta
 \import Logic
+\import Data.Bool
+\import Paths
 \import lect12 \hiding (Int', pos, neg)
 
 
 -- 1. Определите функцию negPred : Int -> Int такую, что negPred x = x, если x > 0, и negPred x = x - 1, если x <= 0
 
-\func negPred (x : Int) : Int => {?}
+\func negPred (x : Int) : Int \elim x
+  | pos 0 => neg 1
+  | pos n => n
+  | neg n => neg (suc n)
 
 -- 2. Определите функции сложения и умножения для Int
 
-\func \infixl 6 + (x y : Int) : Int => {?}
+\func \infixl 6 + (x y : Int) : Int \elim x, y
+  | pos n, pos m => pos (n Nat.+ m)
+  | pos n, neg m => n Nat.- m
+  | neg n, pos m => m Nat.- n
+  | neg n, neg m => neg (n Nat.+ m)
 
-\func \infixl 7 * (x y : Int) : Int => {?}
+\func \infixl 7 * (x y : Int) : Int \elim x, y
+  | pos n, pos m => pos (n Nat.* m)
+  | pos n, neg (suc m) => neg (n Nat.* suc m)
+  | neg (suc n), pos m => neg (suc n Nat.* m)
+  | neg (suc n), neg (suc m) => pos (suc n Nat.* suc m)
 
 -- 3. Определите тип данных BinNat для бинарных натуральных чисел
 --    У него должно быть три конструктора: для 0, для чисел вида 2*n и чисел вида 2*n+1
@@ -19,6 +33,11 @@
 --    Используйте типы данных с условиями, чтобы вычислительно отождествить различные нули
 
 \data BinNat
+  | zero
+  | even BinNat \with {
+    | zero => zero
+  }
+  | odd BinNat
 
 -- 4. Докажите, что функция pred сюръективна
 
@@ -26,19 +45,30 @@
   | 0 => 0
   | suc n => n
 
-\func pred-is-sur : isSurj pred => {?}
+\func pred-is-sur : isSurj pred => \lam b => inP (suc b, idp)
 
 -- 5. Докажите, что функция suc не сюръективна
 
-\func suc-is-not-sur (p : isSurj suc) : Empty => {?}
+\func suc-is-not-sur (p : isSurj suc) : Empty
+  => \case p 0 \with {
+    | inP (n, ())
+  }
 
 -- 6. Пусть f : A -> B и g : B -> C ─ некоторые функции
 --    Докажите, что если f и g сюръективны, то g o f также сюръективна
 --    Докажите, что если g o f сюръективна, то g также сюръективна
 
-\func o-sur {A B C : \Type} (f : A -> B) (g : B -> C) (p : isSurj f) (q : isSurj g) : isSurj (g o f) => {?}
+\func o-sur {A B C : \Type} (f : A -> B) (g : B -> C) (p : isSurj f) (q : isSurj g) : isSurj (g o f)
+  => \lam c => \case q c \with {
+    | inP (b, r) => \case p b \with {
+      | inP (a, s) => inP (a, pmap g s *> r)
+    }
+  }
 
-\func o-sur' {A B C : \Type} (f : A -> B) (g : B -> C) (p : isSurj (g o f)) : isSurj g => {?}
+\func o-sur' {A B C : \Type} (f : A -> B) (g : B -> C) (p : isSurj (g o f)) : isSurj g
+  => \lam c => \case p c \with {
+    | inP (a, r) => inP (f a, r)
+  }
 
 -- 7. Определите множество конечных подмножеств множества A,
 --    то есть списков элементов A с точностью до перестановок и повторений элементов
@@ -66,9 +96,19 @@
 -- Optional
 -- 9. Постройте функции Nat -> BinNat и BinNat -> Nat и докажите, что они взаимно обратны
 
-\func NatToBinNat (n : Nat) : BinNat => {?}
+\func binSuc (b : BinNat) : BinNat \elim b
+  | zero => odd zero
+  | even b => odd b
+  | odd b => even (binSuc b)
 
-\func BinNatToNat (b : BinNat) : Nat => {?}
+\func NatToBinNat (n : Nat) : BinNat \elim n
+  | 0 => zero
+  | suc n => binSuc (NatToBinNat n)
+
+\func BinNatToNat (b : BinNat) : Nat \elim b
+  | zero => 0
+  | even b => 2 Nat.* (BinNatToNat b)
+  | odd b => 2 Nat.* (BinNatToNat b) Nat.+ 1
 
 \func nbn (n : Nat) : BinNatToNat (NatToBinNat n) = n => {?}
 
